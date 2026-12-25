@@ -1,0 +1,226 @@
+/*
+===========================================================================
+unlinker_pc (Call of Duty 4 / Call of Duty: World at War)
+===========================================================================
+*/
+
+#ifndef QFILES_H
+#define QFILES_H
+
+#include "../universal/q_shared.h"
+
+/*
+==============================================================================
+
+  .d3dbsp file format
+
+==============================================================================
+*/
+
+#define BSP_IDENT	(('P'<<24)+('S'<<16)+('B'<<8)+'I')
+		// little-endian "IBSP"
+
+#define BSP_VERSION			22
+
+enum LumpType {
+	LUMP_MATERIALS = 0, LUMP_LIGHTBYTES = 1,
+	LUMP_LIGHTGRIDENTRIES = 2, LUMP_LIGHTGRIDCOLORS = 3,
+	LUMP_PLANES = 4, LUMP_BRUSHSIDES = 5, LUMP_BRUSHSIDEEDGECOUNTS = 6,
+	LUMP_BRUSHEDGES = 7, LUMP_BRUSHES = 8, LUMP_TRIANGLES = 9,
+	LUMP_DRAWVERTS = 10, LUMP_DRAWINDICES = 11, LUMP_CULLGROUPS = 12,
+	LUMP_CULLGROUPINDICES = 13, LUMP_PORTALVERTS = 19,
+	LUMP_AABBTREES = 24, LUMP_CELLS = 25, LUMP_PORTALS = 26,
+	LUMP_NODES = 27, LUMP_LEAFS = 28, LUMP_LEAFBRUSHES = 29,
+	LUMP_LEAFSURFACES = 30, LUMP_COLLISIONVERTS = 31, LUMP_COLLISIONTRIS = 32,
+	LUMP_COLLISIONEDGEWALKABLE = 33, LUMP_COLLISIONBORDERS = 34,
+	LUMP_COLLISIONPARTITIONS = 35, LUMP_COLLISIONAABBS = 36,
+	LUMP_MODELS = 37, LUMP_VISIBILITY = 38, LUMP_ENTITIES = 39,
+	LUMP_PATHCONNECTIONS = 40, LUMP_REFLECTION_PROBES = 41,
+	LUMP_VERTEX_LAYER_DATA = 42, LUMP_PRIMARY_LIGHTS = 43,
+	LUMP_LIGHTGRIDHEADER = 44, LUMP_LIGHTGRIDROWS = 45,
+	LUMP_UNLAYERED_TRIANGLES = 47, LUMP_UNLAYERED_DRAWVERTS = 48,
+	LUMP_UNLAYERED_DRAWINDICES = 49, LUMP_UNLAYERED_CULLGROUPS = 50,
+	LUMP_UNLAYERED_AABBTREES = 51, LUMP_LIGHTREGIONS = 52,
+	LUMP_LIGHTREGION_HULLS = 53, LUMP_LIGHTREGION_AXES = 54,
+};
+
+#define BSP_CHUNK_LIMIT 100
+
+struct BspLump {
+	LumpType type;
+	unsigned int length;
+};
+
+struct BspHeader {
+	unsigned int ident;
+	unsigned int version;
+	unsigned int chunkCount;
+	BspLump chunks[BSP_CHUNK_LIMIT];
+};
+
+struct DiskModel {
+	float mins[3], maxs[3];
+	unsigned short firstTriSoup[2], triSoupCount[2];
+	unsigned int firstSurface, numSurfaces, firstBrush, numBrushes;
+};
+
+struct DiskTriangleSoup {
+	unsigned short materialIndex;
+	byte lightmapIndex, reflectionProbeIndex, primaryLightIndex, castsSunShadow;
+	unsigned int firstVertexLayerData, firstVertex;
+	unsigned short vertexCount, indexCount;
+	int firstIndex;
+};
+
+struct DiskLeaf {
+	unsigned int cluster, firstCollAabbIndex, collAabbCount;
+	unsigned int firstLeafBrush, leafBrushCount, cellNum;
+};
+
+struct GfxLightGridEntry {
+	unsigned short colorsIndex;
+	byte primaryLightIndex, needsTrace;
+};
+
+struct GfxLightGridColors {
+	byte rgb[56][3];
+};
+
+enum GfxLightType {
+	GFX_LIGHT_TYPE_NONE = 0,
+	GFX_LIGHT_TYPE_DIR = 1,
+	GFX_LIGHT_TYPE_SPOT = 2,
+	GFX_LIGHT_TYPE_OMNI = 3
+};
+
+struct DiskPrimaryLight {
+	byte type, canUseShadowMap;
+	float color[3], dir[3], origin[3];
+	float radius, cosHalfFovOuter, cosHalfFovInner;
+	int exponent;
+	float rotationLimit, translationLimit;
+	char defName[MAX_QPATH];
+};
+
+struct DiskLightRegionHull {
+	float kdopMidPoint[9], kdopHalfSize[9];
+	unsigned int axisCount;
+};
+
+struct DiskLightRegionAxis {
+	float dir[3], midPoint, halfSize;
+};
+
+struct DiskReflectionProbe {
+	float origin[3];
+	char name[MAX_QPATH];
+	byte pixels[131064];
+};
+
+typedef struct dmaterial_t {
+	char		material[MAX_QPATH];
+	int			surfaceFlags;
+	int			contentFlags;
+} dmaterial_t;
+
+// planes x^1 is always the opposite of plane x
+
+typedef struct {
+	float		normal[3];
+	float		dist;
+} dplane_t;
+
+typedef struct {
+	int			planeNum;
+	int			children[2];	// negative numbers are -(leafs+1), not nodes
+	int			mins[3];		// for frustum culling
+	int			maxs[3];
+} dnode_t;
+
+typedef union {
+	int			planeNum;
+	float		planeDist;
+} dbrushsidePlane_t;
+
+typedef struct {
+	dbrushsidePlane_t u;		// axial sides store distance; others store plane index
+	int			shaderNum;
+} dbrushside_t;
+
+typedef struct {
+	short		numSides;
+	short		materialNum;		// the shader that determines the contents flags
+} dbrush_t;
+
+typedef struct {
+	vec3_t			xyz;
+	vec3_t			normal;
+	unsigned char	color[4];
+	vec2_t			texCoord;
+	vec2_t			lmapCoord;
+	vec3_t			tangent;
+	vec3_t			binormal;
+} DiskGfxVertex;
+
+typedef struct {
+	vec3_t		mins;
+	vec3_t		maxs;
+	int			firstSurface;
+	int			surfaceCount;
+} DiskGfxCullGroup;
+
+typedef struct {
+	int			firstSurface;
+	unsigned int surfaceCount;
+	int			childCount;
+} DiskGfxAabbTree;
+
+typedef struct {
+	vec3_t		mins;
+	vec3_t		maxs;
+	unsigned short aabbTreeIndex[2];
+	int			firstPortal;
+	int			portalCount;
+	int			firstCullGroup;
+	int			cullGroupCount;
+	byte		reflectionProbeCount;
+	byte		reflectionProbes[64];
+} DiskGfxCell;
+
+typedef struct {
+	int			planeIndex;
+	int			cellIndex;
+	int			firstPortalVertex;
+	int			portalVertexCount;
+} DiskGfxPortal;
+
+typedef struct {
+	float		distEq[3];
+	float		zBase;
+	float		zSlope;
+	float		start;
+	float		length;
+} dcollisionBorder_t;
+
+typedef struct {
+	unsigned short	checkStamp;
+	unsigned char	triCount;
+	unsigned char	borderCount;
+	int				firstTri;
+	int				firstBorder;
+} dcollisionPartition_t;
+
+typedef union CollisionAabbTreeIndex {
+	int			firstChildIndex;
+	int			partitionIndex;
+} CollisionAabbTreeIndex;
+
+typedef struct CollisionAabbTree {
+	float		origin[3];
+	float		halfSize[3];
+	unsigned short	materialIndex;
+	unsigned short	childCount;
+	CollisionAabbTreeIndex	u;
+} CollisionAabbTree;
+
+#endif
